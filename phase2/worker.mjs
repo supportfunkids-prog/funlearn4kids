@@ -8,7 +8,70 @@ const hash=async s=>hex(await crypto.subtle.digest('SHA-256',enc.encode(s)))
 const random=()=>hex(crypto.getRandomValues(new Uint8Array(32)))
 const cookie=(key,value,ttl)=>'__Host-'+key+'='+value+'; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age='+ttl
 const deny=()=>Response.json({error:'Access denied'},{status:403})
+const vocab=new Set('cat dog sun hat pen cup fish book tree milk apple house water happy school garden flower rabbit yellow window because beautiful different together elephant important friendship wonderful remember adventure'.split(' '))
+const count=v=>Number.isSafeInteger(v)&&v>=0&&v<=1000000
+function clean(d){
+ if(!count(d.trace)||!Array.isArray(d.learned)||d.learned.length>12||!d.learned.every(n=>count(n)&&n>=1&&n<=12))throw Error()
+ const out={trace:d.trace,learned:[...new Set(d.learned)],math:{},spelling:{}}
+ for(const type of ['math','spelling']){
+   for(const [k,r] of Object.entries(d[type])){
+     if(type==='math'?!/^(?:[1-9]|1[0-2]):(?:[1-9]|1[0-2])$/.test(k):!vocab.has(k))throw Error()
+     if(!count(r.correct)||!count(r.attempts)||r.correct>r.attempts)throw Error()
+     out[type][k]={correct:r.correct,attempts:r.attempts}
+   }
+ }
+ return JSON.stringify(out)
+}
+async function familyApi(req,sql,sid,now){
+ const size=Number(req.headers.get('Content-Length'))
+ if(!size||size>18000)return deny()
+ const {op,id,alias,level,consent,token,rev,data}=await req.json()
+ const ok=()=>Response.json({ok:true})
+ const conflict=()=>Response.json({error:'Refresh required'},{status:409})
+ if(op==='save'){
+   if(typeof token!=='string'||token.length!==64||!count(rev))return deny()
+   const r=await sql('UPDATE practice_profiles SET stats=?, rev=rev+1 WHERE id=? AND grant_hash=? AND grant_until>? AND expires>? AND rev=? AND owner IN (SELECT owner FROM parent_keys WHERE enabled=1)',clean(data),id,await hash(token),now,now,rev).run()
+   return r.meta.changes?ok():conflict()
+ }
+ const auth=await sql('SELECT s.owner FROM parent_sessions s JOIN parent_keys k ON k.owner=s.owner WHERE s.sid=? AND s.expires>? AND k.enabled=1',sid,now).first()
+ if(!auth)return deny()
+ const owner=auth.owner
+ await sql('DELETE FROM practice_profiles WHERE expires<=?',now).run()
+ if(op==='list'){
+   const {results}=await sql('SELECT id,alias,level,stats,rev,created,expires FROM practice_profiles WHERE owner=? ORDER BY created',owner).all()
+   return Response.json(results.map(({stats,...p})=>({...p,data:JSON.parse(stats)})))
+ }
+ if(op==='erase'){
+   await sql('DELETE FROM practice_profiles WHERE owner=?',owner).run()
+   return ok()
+ }
+ if(op==='create'||op==='edit'){
+   if(!Number.isInteger(alias)||alias<0||alias>7||![0,1,2].includes(level))return deny()
+   if(op==='create'){
+     if(consent!=='demo-v1')return deny()
+     const r=await sql('INSERT OR IGNORE INTO practice_profiles(id,owner,alias,level,stats,created,expires) VALUES (?,?,?,?,?,?,?)',random(),owner,alias,level,clean({trace:0,learned:[],math:{},spelling:{}}),now,now+604800).run()
+     return r.meta.changes?ok():conflict()
+   }
+ }
+ if(typeof id!=='string'||!count(rev))return deny()
+ const args=[owner,id,rev]
+ if(op==='launch'){
+   const secret=random()
+   const profile=await sql('UPDATE practice_profiles SET grant_hash=?,grant_until=? WHERE owner=? AND id=? AND rev=? RETURNING alias,level,stats,rev,id',await hash(secret),now+1200,...args).first()
+   if(!profile)return conflict()
+   const ended=await sql('DELETE FROM parent_sessions WHERE sid=?',sid).run()
+   if(!ended.meta.changes)return deny()
+   const {stats,...fields}=profile
+   return Response.json({...fields,data:JSON.parse(stats),token:secret},{headers:{'Set-Cookie':cookie('parent','',0)}})
+ }
+ const q={edit:'UPDATE OR IGNORE practice_profiles SET alias=?,level=?,grant_hash=NULL,rev=rev+1',remove:'DELETE FROM practice_profiles',reset:'UPDATE practice_profiles SET stats=?,grant_hash=NULL,rev=rev+1'}
+ if(!Object.hasOwn(q,op))return deny()
+ const extra=op==='edit'?[alias,level]:op==='reset'?[clean({trace:0,learned:[],math:{},spelling:{}})]:[]
+ const r=await sql(q[op]+' WHERE owner=? AND id=? AND rev=?',...extra,...args).run()
+ return r.meta.changes?ok():conflict()
+}
 const schema=[
+ 'CREATE TABLE IF NOT EXISTS practice_profiles (id TEXT PRIMARY KEY, owner TEXT NOT NULL, alias INTEGER NOT NULL, level INTEGER NOT NULL, stats TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL, rev INTEGER DEFAULT 0, grant_hash TEXT, grant_until INTEGER, UNIQUE(owner,alias))',
  'CREATE TABLE IF NOT EXISTS parent_invites (ref TEXT PRIMARY KEY, expires INTEGER NOT NULL)',
  'CREATE TABLE IF NOT EXISTS parent_keys (id TEXT PRIMARY KEY, pub TEXT NOT NULL, counter INTEGER NOT NULL, owner TEXT UNIQUE NOT NULL, enabled INTEGER NOT NULL DEFAULT 1)',
  'CREATE TABLE IF NOT EXISTS parent_sessions (sid TEXT PRIMARY KEY, owner TEXT NOT NULL, expires INTEGER NOT NULL)',
@@ -24,6 +87,7 @@ async function api(req,db,path){
  const read=k=>(req.headers.get('Cookie')||'').split('; ').find(s=>s.startsWith('__Host-'+k+'='))?.split('=')[1]||''
  const now=Math.floor(Date.now()/1000)
  if(!ready){await db.batch(schema.map(q=>sql(q)));ready=true}
+ if(path==='/api/family'&&post)return familyApi(req,sql,await hash(read('parent')),now)
  if(path==='/api/panel.js'||path==='/api/parent'||path==='/api/logout'){
    const sid=await hash(read('parent'))
    if(post && path==='/api/logout'){

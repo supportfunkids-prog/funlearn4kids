@@ -8,5 +8,6 @@ echo 'self.oninstall=()=>self.skipWaiting();self.onactivate=e=>e.waitUntil((asyn
 node phase2/build.mjs
 node --check dist/app.js
 node --check < phase2/panel.txt
-npm install --ignore-scripts --no-save --no-audit --no-fund @simplewebauthn/server@13.3.2 esbuild@0.25.12
+npm install --ignore-scripts --no-save --no-audit --no-fund @simplewebauthn/server@13.3.2 esbuild@0.25.12 jsdom@24.1.3
+node phase2/ui-test.mjs
 node_modules/.bin/esbuild phase2/worker.mjs --bundle --format=esm --platform=browser --external:node:crypto --outfile=dist/_worker.js

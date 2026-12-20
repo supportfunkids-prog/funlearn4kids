@@ -17,15 +17,16 @@ async function parent(){
      script.onload=resolve;script.onerror=reject;document.head.append(script)
    })
    if(ticket!==view)return
-   window.renderParent()
+   await window.renderParent(ticket)
+   if(ticket!==view)return
    const out=document.createElement('button')
    out.textContent='Sign out';out.id='signOut';app.prepend(out)
    out.onclick=async()=>{
      out.disabled=true
-     try{await call('logout',{});location.reload()}
+     try{await call('logout',{});channel?.postMessage('lock');location.reload()}
      catch{out.disabled=false;out.textContent='Sign out failed · Retry'}
    }
-   lockTimer=setTimeout(()=>{if(document.getElementById('signOut'))location.reload()},Math.max(0,Math.min(600000,session.expires*1000-Date.now()+500)))
+   lockTimer=setTimeout(()=>{location.reload()},Math.max(0,Math.min(600000,session.expires*1000-Date.now()+500)))
  }catch(e){
    if(ticket!==view)return
    show('<section class="panel"><h1>Parent corner</h1><p>Adults only. Use your own device and keep its screen lock private. Sign out before sharing it. Signing out clears demo progress.</p><div class="actions"><button id="login">Sign in with a passkey</button><button class="secondary" id="invite">Set up parent access</button></div><p role="status" id="notice"></p><div id="approval"></div></section>')
@@ -38,7 +39,7 @@ async function parent(){
        const key=kind==='register'?await navigator.credentials.create({publicKey:PublicKeyCredential.parseCreationOptionsFromJSON(options)}):await navigator.credentials.get({publicKey:PublicKeyCredential.parseRequestOptionsFromJSON(options)})
        const result=await call('finish',key.toJSON())
        if(result.registered){proof=null;document.getElementById('approval').replaceChildren();notice.textContent='Passkey saved. Sign in with your new passkey.'}
-       else await parent()
+       else {channel?.postMessage('lock');await parent()}
      }catch(err){notice.textContent=kind==='register'&&err.message==='403'?'Approval missing or expired. Check the reference with the site owner.':'Verification incomplete. Please try again with an approved passkey.'}
    }
    bind('login',()=>run('login'))
