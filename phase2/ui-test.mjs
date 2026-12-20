@@ -14,7 +14,7 @@ w.fetch=async (url,options)=>{
 }
 const guest=process.argv.includes('--guest')
 const code=read('dist/app.js','utf8')
-w.eval(code+(guest?'':'\n'+read('phase2/panel.txt','utf8')))
+w.eval(code+'\nwindow.guideFor=guideFor;window.readTrace=()=>data.trace;window.testC=()=>{idx=2;slate()};'+(guest?'':'\n'+read('phase2/panel.txt','utf8')))
 const click=async selector=>{d.querySelector(selector).click();await new Promise(r=>setTimeout(r,20))}
 if(!guest){
 await click('#parent')
@@ -44,5 +44,31 @@ for(const [i,ids] of [[0,['look','sound','pairs','trace']],[1,['count','add']],[
    await click('#home')
  }
 }
+// Check the actual slate controls using simulated pointer input.
+w.HTMLCanvasElement.prototype.getContext=()=>({clearRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){}})
+w.testC()
+const canvas=d.querySelector('#canvas')
+canvas.getBoundingClientRect=()=>({left:0,top:0,width:800,height:600})
+canvas.setPointerCapture=()=>{}
+function draw(lines){
+ for(const line of lines){
+   const event=([clientX,clientY])=>({clientX,clientY,pointerId:1})
+   canvas.onpointerdown(event(line[0]))
+   line.slice(1).forEach(pt=>canvas.onpointermove(event(pt)))
+   canvas.onpointerup(event(line.at(-1)))
+ }
+}
+const initial=w.readTrace()
+for(const lines of [[],[[[450,100],[450,480]]],w.guideFor('D'),w.guideFor('O'),[[[303,124],[335,360]],[[308,114],[375,114],[420,158],[444,224],[444,280],[398,312],[350,324]]]]){
+ draw(lines);await click('#done');await click('#next')
+ assert.equal(d.querySelector('#next').disabled,true)
+ assert.equal(w.readTrace(),initial)
+}
+draw(w.guideFor('C'));await click('#done')
+assert.equal(w.readTrace(),initial+1)
+assert.equal(d.querySelector('#next').disabled,false)
+await click('#next')
+assert.equal(d.querySelector('h2').textContent,'Practise D')
+assert.equal(d.querySelector('#next').disabled,true)
 dom.window.close()
 console.log('PASS: dashboard, opt-in, practice, save and recommendations')
