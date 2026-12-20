@@ -8,7 +8,7 @@ const dom=new JSDOM(get('index.html'),{url,runScripts:'outside-only'})
 const w=dom.window,d=w.document
 w.matchMedia=()=>({matches:false})
 w.scrollTo=()=>{}
-w.eval(get('app.js')+'\n'+get('mobile.js'))
+w.eval(get('app.js')+';\n'+get('mobile.js'))
 assert.ok(d.querySelector('#install'))
 assert.equal(d.querySelector('#parent'),null)
 let prompt=false
