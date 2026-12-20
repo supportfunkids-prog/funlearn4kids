@@ -20,6 +20,11 @@ function clean(d){
      out[type][k]={correct:r.correct,attempts:r.attempts}
    }
  }
+ out.skills={}
+ for(const [k,r] of Object.entries(d.skills||{})){
+   if(!['look','sound','pairs','count','add','sub','divide','mental','english','dutch','pattern','grammar','fraction','story'].includes(k)||!count(r.correct)||!count(r.attempts)||r.correct>r.attempts)throw Error()
+   out.skills[k]={correct:r.correct,attempts:r.attempts}
+ }
  return JSON.stringify(out)
 }
 async function familyApi(req,sql,sid,now){
@@ -141,7 +146,7 @@ async function api(req,db,path){
  await sql('INSERT INTO parent_sessions VALUES(?,?,?)',await hash(token),key.owner,now+600).run()
  return Response.json({ok:true},{headers:{'Set-Cookie':cookie('parent',token,600)}})
 }
-export default {async fetch(req,env){
+export default {async fetch(req,env,ctx){
  const url=new URL(req.url)
  if(url.origin!==origin)return new Response('Use the staging hostname',{status:403})
  let r
@@ -150,10 +155,18 @@ export default {async fetch(req,env){
    else if(['GET','HEAD'].includes(req.method))r=await env.ASSETS.fetch(req)
    else r=deny()
  }catch{r=deny()}
+ if(ctx && req.method==='GET' && url.pathname==='/' && r.ok && req.headers.get('Sec-Fetch-Dest')==='document'){
+   ctx.waitUntil(env.DB.batch([
+     env.DB.prepare('CREATE TABLE IF NOT EXISTS daily_views(day TEXT PRIMARY KEY, views INTEGER NOT NULL)'),
+     env.DB.prepare("INSERT INTO daily_views VALUES(date('now'),1) ON CONFLICT(day) DO UPDATE SET views=views+1"),
+     env.DB.prepare("DELETE FROM daily_views WHERE day<date('now','-29 days')")
+   ]).catch(()=>{}))
+ }
  const out=new Response(r.body,r)
  out.headers.set('Cache-Control','private, no-store')
  out.headers.set('X-Robots-Tag','noindex, nofollow')
  out.headers.set('X-Content-Type-Options','nosniff')
+ out.headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=()')
  out.headers.set('Referrer-Policy','no-referrer')
  out.headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
  return out

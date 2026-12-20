@@ -74,6 +74,8 @@ const practice=await family('launch',200,one)
 await family('list',403)
 await family('save',409,{...practice,id:two.id})
 await family('save',403,{...practice,data:{...practice.data,spelling:{unknown:{correct:0,attempts:1}}}})
+await family('save',403,{...practice,data:{...practice.data,skills:{arbitrary:{correct:1,attempts:1}}}})
+practice.data.skills={dutch:{attempts:2,correct:1}}
 practice.data.math['6:4']={correct:0,attempts:1}
 await family('save',200,practice)
 await family('save',409,practice)

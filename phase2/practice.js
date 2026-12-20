@@ -8,7 +8,9 @@ function suggest(d,level){
  for(const type of ['math','spelling'])for(const [key,r] of Object.entries(d[type])){
    if(r.attempts>r.correct)list.push({type,key,risk:(r.attempts-r.correct)/(r.attempts+1)})
  }
+ for(const [id,r] of Object.entries(d.skills||{}))if(r.attempts>r.correct)list.push({type:'extra',id,risk:(r.attempts-r.correct)/(r.attempts+1)})
  const weak=list.sort((a,b)=>b.risk-a.risk)[0]
+ if(weak?.type==='extra')return {title:'Review '+catalog[weak.id][1],go:()=>weak.id==='pairs'?memory():round(weak.id)}
  if(weak?.type==='spelling'){
    const k=Object.keys(words).find(k=>words[k].includes(weak.key))
    return {title:'Review “'+weak.key+'” and its word set',go:()=>spellLearn(k)}
@@ -18,7 +20,7 @@ function suggest(d,level){
 }
 function startPractice(result){
  clearTimeout(lockTimer)
- activeDemo=result;data=result.data
+ pathIndex=[1,2,3][result.level];activeDemo=result;data=result.data
  $('parent').textContent='Finish practice'
  bind('parent',async()=>{await saving;if(!failed||confirm('Some scores were not saved. Leave practice?'))location.reload()})
  document.querySelector('aside').innerHTML='<strong>'+aliases[result.alias]+'</strong> · Fictional practice · <span role="status" id="sync">Cloud ready</span>'
@@ -38,11 +40,4 @@ function save(){
      if(!--pending)$('sync').textContent='Saved'
    }catch{failed=true;$('sync').textContent='Sync stopped. New results stay here only. Ask a parent to reopen practice.'}
  })
-}
-function profilePicker(){
- const box=document.createElement('section')
- box.className='panel'
- const pick=suggest(data,activeDemo?.level||0)
- box.innerHTML='<strong>'+(activeDemo?aliases[activeDemo.alias]:'Guest practice')+'</strong><p>'+pick.title+'</p><button id="suggested">Try this next</button>'
- app.prepend(box);bind('suggested',pick.go)
 }
