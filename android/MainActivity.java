@@ -1,0 +1,172 @@
+package dev.funkids.play.pilot;
+
+import android.app.*;
+import android.content.*;
+import android.graphics.*;
+import android.hardware.biometrics.*;
+import android.os.*;
+import android.speech.tts.*;
+import android.view.*;
+import android.webkit.*;
+import android.widget.*;
+import java.util.Set;
+
+public final class MainActivity extends Activity {
+    private static final String ROOT="https://appassets.androidplatform.net/";
+    private final String[] groups={"Little Explorers · 1–3","Curious Minds · 4–5","Young Achievers · 6–8","Smart Scholars · 9–10"};
+    private WebView web;
+    private SharedPreferences prefs;
+    private TextToSpeech speech;
+    private boolean ready,visible;
+    private AlertDialog panel;
+    private CancellationSignal request;
+    private int dp(int size){return Math.round(size*getResources().getDisplayMetrics().density);}
+    private void note(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
+
+    @Override public void onCreate(Bundle state){
+        super.onCreate(state);
+        prefs=getSharedPreferences("adult",MODE_PRIVATE);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        LinearLayout root=new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(0xff174d54);
+        root.setOnApplyWindowInsetsListener((v,insets)->{
+            Insets i=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
+            v.setPadding(i.left,i.top,i.right,i.bottom);
+            return WindowInsets.CONSUMED;
+        });
+        LinearLayout bar=new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title=new TextView(this);
+        title.setText("Offline  ·  Guest");
+        title.setTextColor(Color.WHITE);
+        title.setPadding(dp(12),0,0,0);
+        bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        Button parent=new Button(this);
+        parent.setAllCaps(false);
+        parent.setText("Parent Corner");
+        parent.setOnClickListener(v->unlock());
+        bar.addView(parent);
+        root.addView(bar);
+        web=new WebView(this);
+        root.addView(web,new LinearLayout.LayoutParams(-1,0,1));
+        setContentView(root);
+        WebSettings s=web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setBlockNetworkLoads(true);
+        s.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        web.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        web.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return true;}
+            @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){
+                String u=r.getUrl().toString();
+                if(u.startsWith(ROOT)){
+                    String name=u.substring(ROOT.length()).split("#",2)[0];
+                    String type=null;
+                    if(name.equals("index.html"))type="text/html";
+                    if(name.equals("app.js"))type="application/javascript";
+                    if(name.equals("hills.svg"))type="image/svg+xml";
+                    if(name.matches("animal-[0-7][.]ogg"))type="audio/ogg";
+                    if(type!=null)try{
+                        return new WebResourceResponse(type,type.equals("audio/ogg")?null:"UTF-8",getAssets().open(name));
+                    }catch(java.io.IOException ignored){}
+                }
+                return new WebResourceResponse("text/plain","UTF-8",403,"Blocked",null,null);
+            }
+        });
+        speech=new TextToSpeech(this,status->ready=status==TextToSpeech.SUCCESS);
+        web.addJavascriptInterface(new Narration(),"Offline");
+        fresh();
+    }
+    private void fresh(){
+        if(speech!=null)speech.stop();
+        if(web.getUrl()==null)web.loadUrl(ROOT+"index.html#"+prefs.getInt("group",2));
+        else web.evaluateJavascript("location.replace('"+ROOT+"index.html#"+prefs.getInt("group",2)+"');location.reload()",null);
+    }
+    public final class Narration{
+        @JavascriptInterface public void stop(){runOnUiThread(()->{if(speech!=null)speech.stop();});}
+        @JavascriptInterface public void say(String words,String language){
+            if(words==null||words.length()>256)return;
+            runOnUiThread(()->{
+                if(!visible)return;
+                Set<Voice> voices=ready?speech.getVoices():null;
+                if(voices!=null)for(Voice v:voices){
+                    if(!v.isNetworkConnectionRequired()&&v.getLocale().getLanguage().equals(language)
+                       &&!v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
+                       &&speech.setVoice(v)==TextToSpeech.SUCCESS){
+                        speech.setSpeechRate(prefs.getBoolean("slow",false)?.72f:.93f);
+                        if(speech.speak(words,TextToSpeech.QUEUE_FLUSH,null,"lesson")==TextToSpeech.SUCCESS)return;
+                    }
+                }
+                note("Install an offline "+("nl".equals(language)?"Dutch":"English")+" voice in Android settings.");
+            });
+        }
+    }
+    private void unlock(){
+        if(request!=null||panel!=null)return;
+        if(!getSystemService(KeyguardManager.class).isDeviceSecure()){
+            note("Set a device PIN, pattern or password to use Parent Corner.");return;
+        }
+        CancellationSignal token=new CancellationSignal();
+        request=token;
+        new BiometricPrompt.Builder(this).setTitle("Unlock Parent Corner")
+            .setAllowedAuthenticators(BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+            .build().authenticate(token,getMainExecutor(),new BiometricPrompt.AuthenticationCallback(){
+                @Override public void onAuthenticationError(int code,CharSequence message){
+                    if(request==token){request=null;note("Parent Corner locked");}
+                }
+                @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result){
+                    if(request!=token)return;
+                    request=null;
+                    if(visible&&!isFinishing()&&!isDestroyed())settings();
+                }
+            });
+    }
+    private void settings(){
+        LinearLayout box=new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20),dp(10),dp(20),dp(8));
+        TextView about=new TextView(this);
+        about.setText("Choose a starting group for new sessions. Only these settings are saved. Scores stay in memory. Anyone who knows the device lock can open this screen.");
+        box.addView(about);
+        RadioGroup options=new RadioGroup(this);
+        for(int i=0;i<groups.length;i++){
+            RadioButton row=new RadioButton(this);
+            row.setId(100+i);row.setText(groups[i]);options.addView(row);
+        }
+        options.check(100+prefs.getInt("group",2));
+        box.addView(options);
+        CheckBox slow=new CheckBox(this);
+        slow.setText("Slower narration");slow.setChecked(prefs.getBoolean("slow",false));
+        box.addView(slow);
+        ScrollView scroll=new ScrollView(this);scroll.addView(box);
+        panel=new AlertDialog.Builder(this).setTitle("Parent Corner").setView(scroll)
+          .setNegativeButton("Lock",null).setPositiveButton("Save",(d,k)->{
+             prefs.edit().putInt("group",options.getCheckedRadioButtonId()-100).putBoolean("slow",slow.isChecked()).apply();
+             note("Saved. Starting group applies next session.");
+          }).setNeutralButton("Clear scores & restart",(d,k)->fresh()).create();
+        AlertDialog current=panel;
+        panel.setOnDismissListener(d->{if(panel==current)panel=null;});
+        panel.show();
+        web.postDelayed(()->{if(panel==current)current.dismiss();},60000);
+    }
+    @Override public void onBackPressed(){
+        web.evaluateJavascript("document.querySelector('.routes') ? 'home' : (home(),'menu')",r->{
+            if("\"home\"".equals(r))finish();
+        });
+    }
+    @Override protected void onResume(){super.onResume();visible=true;web.onResume();}
+    @Override protected void onPause(){
+        visible=false;
+        if(panel!=null)panel.dismiss();
+        speech.stop();web.evaluateJavascript("silence()",null);web.onPause();
+        super.onPause();
+    }
+    @Override protected void onDestroy(){
+        if(request!=null){request.cancel();request=null;}
+        ready=false;speech.shutdown();speech=null;web.destroy();super.onDestroy();
+    }
+}
