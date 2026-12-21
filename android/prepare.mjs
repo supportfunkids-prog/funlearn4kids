@@ -4,6 +4,7 @@ const dir='out/assets/'
 const html=read('dist/index.html','utf8')
   .replace(/<aside[\s\S]*?<\/aside>/,'')
   .replace('Practice stays in this tab.','Guest scores clear when you start a fresh session.')
+  .replace('</footer>','<details><summary>Privacy</summary>FunKids Pilot works offline. No ads, tracking, accounts or child profiles. Scores and drawings stay in memory. Starting group and narration preferences stay on this device until app storage is cleared. Android handles screen lock and offline speech. Adults can choose to share a preset feedback summary using another app. That app’s privacy terms apply.</details></footer>')
   .replace('<head>',`<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; form-action 'none'; base-uri 'none'">`)
   .replace('</style>','header{position:static!important;padding:8px 14px!important}button{min-height:48px}input{font-size:18px}body{overscroll-behavior:none}</style>')
 let js=read('dist/app.js','utf8')

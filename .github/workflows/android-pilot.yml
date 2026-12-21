@@ -16,13 +16,16 @@ jobs:
         with:
           node-version: 22
       - name: Build and verify offline pilot
-        run: bash android/build.sh
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          bash android/build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: FunKids-Pilot
           path: |
             FunKids-Pilot.apk
             FunKids-Pilot.sha256
+            FunKids-unsigned.aab
           retention-days: 14
       - name: Boot disposable Android 14 test device
         run: |

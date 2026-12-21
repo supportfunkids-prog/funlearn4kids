@@ -51,6 +51,7 @@ public final class MainActivity extends Activity {
         web=new WebView(this);
         root.addView(web,new LinearLayout.LayoutParams(-1,0,1));
         setContentView(root);
+        if(Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,this::goBack);
         WebSettings s=web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setAllowFileAccess(false);
@@ -132,6 +133,11 @@ public final class MainActivity extends Activity {
         TextView about=new TextView(this);
         about.setText("Choose a starting group for new sessions. Only these settings are saved. Scores stay in memory. Anyone who knows the device lock can open this screen.");
         box.addView(about);
+        Button feedback=new Button(this);
+        feedback.setText("Family feedback");
+        feedback.setAllCaps(false);
+        feedback.setOnClickListener(v->{panel.dismiss();feedbackForm();});
+        box.addView(feedback);
         RadioGroup options=new RadioGroup(this);
         for(int i=0;i<groups.length;i++){
             RadioButton row=new RadioButton(this);
@@ -148,12 +154,48 @@ public final class MainActivity extends Activity {
              prefs.edit().putInt("group",options.getCheckedRadioButtonId()-100).putBoolean("slow",slow.isChecked()).apply();
              note("Saved. Starting group applies next session.");
           }).setNeutralButton("Clear scores & restart",(d,k)->fresh()).create();
+        guard();
+    }
+    private void feedbackForm(){
+        LinearLayout form=new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20),dp(10),dp(20),dp(8));
+        TextView info=new TextView(this);
+        info.setText("Adults only. Choose a topic and result. Share the summary with your test organiser or use private feedback in Google Play. Do not include names, photos or other child details. Your chosen app may show your account to the recipient.");
+        form.addView(info);
+        Spinner topic=new Spinner(this), result=new Spinner(this);
+        topic.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,
+            new String[]{"Getting started","Maths and tables","Writing slate","Spelling","Dutch","Animal sounds","Offline play","Parent controls","Other lessons"}));
+        result.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,
+            new String[]{"Worked well","Confusing instructions","Too easy","Too hard","Wrong answer accepted","Correct answer rejected","Sound issue","Layout issue","App stopped"}));
+        form.addView(topic,new LinearLayout.LayoutParams(-1,dp(54)));
+        form.addView(result,new LinearLayout.LayoutParams(-1,dp(54)));
+        TextView summary=new TextView(this);
+        form.addView(summary);
+        AdapterView.OnItemSelectedListener update=new AdapterView.OnItemSelectedListener(){
+            public void onNothingSelected(AdapterView<?> v){}
+            public void onItemSelected(AdapterView<?> v,View row,int pos,long id){
+                summary.setText("FunKids 0.2 • "+topic.getSelectedItem()+" • "+result.getSelectedItem());
+            }
+        };
+        topic.setOnItemSelectedListener(update);result.setOnItemSelectedListener(update);
+        ScrollView scroll=new ScrollView(this);scroll.addView(form);
+        panel=new AlertDialog.Builder(this).setTitle("Family feedback").setView(scroll)
+           .setNegativeButton("Lock",null).setPositiveButton("Share…",(d,k)->{
+               Intent send=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,summary.getText().toString());
+               try{startActivity(Intent.createChooser(send,"Send to your test organiser"));}
+               catch(ActivityNotFoundException e){note("No sharing app available");}
+           }).create();
+        guard();
+    }
+    private void guard(){
         AlertDialog current=panel;
         panel.setOnDismissListener(d->{if(panel==current)panel=null;});
         panel.show();
         web.postDelayed(()->{if(panel==current)current.dismiss();},60000);
     }
-    @Override public void onBackPressed(){
+    @Override public void onBackPressed(){goBack();}
+    private void goBack(){
         web.evaluateJavascript("document.querySelector('.routes') ? 'home' : (home(),'menu')",r->{
             if("\"home\"".equals(r))finish();
         });

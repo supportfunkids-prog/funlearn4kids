@@ -2,8 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SDK=${ANDROID_HOME:?Android SDK required}
-BT="$SDK/build-tools/35.0.0"
-JAR="$SDK/platforms/android-35/android.jar"
+BT="$SDK/build-tools/36.0.0"
+JAR="$SDK/platforms/android-36/android.jar"
 mkdir -p out/{assets,classes,res/drawable,dex}
 mkdir dist
 npm install --ignore-scripts --no-save --no-audit --no-fund jsdom@24.1.3 @resvg/resvg-js@2.6.2
@@ -28,3 +28,15 @@ keytool -genkeypair -keystore "$key/pilot.p12" -storepass:env PILOT_PASS -alias 
 if grep -E 'INTERNET|CAMERA|RECORD_AUDIO|LOCATION' out/permissions; then exit 1; fi
 unzip -l FunKids-Pilot.apk
 sha256sum FunKids-Pilot.apk | tee FunKids-Pilot.sha256
+
+# Generate the Play upload candidate separately. Never sign it with the throwaway pilot key.
+curl -fsSL --retry 3 https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar -o out/bundletool.jar
+"$BT/aapt2" link --proto-format -I "$JAR" --manifest android/AndroidManifest.xml -A out/assets -o out/proto.zip out/res.zip
+mkdir -p out/base/{manifest,dex}
+unzip -q out/proto.zip -d out/base
+mv out/base/AndroidManifest.xml out/base/manifest/
+cp out/dex/classes.dex out/base/dex/
+(cd out/base && zip -qr ../module.zip .)
+java -jar out/bundletool.jar build-bundle --modules=out/module.zip --output=FunKids-unsigned.aab
+java -jar out/bundletool.jar validate --bundle=FunKids-unsigned.aab
+echo "PASS: Play bundle validation"
