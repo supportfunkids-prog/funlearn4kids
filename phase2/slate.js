@@ -83,7 +83,7 @@ function slate(step=-1){
  }
  clearSlate()
  backHome()
- if(pathIndex===1){
+ if(pathIndex===1||pathIndex===2){
    const path=document.createElement('button')
    path.className='secondary'
    path.textContent=guided?'Level '+(1+Math.floor(step/10))+' of 5 · '+(step%10+1)+' of 10 · Exit course':'Start 5 levels'

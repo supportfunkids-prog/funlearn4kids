@@ -80,6 +80,42 @@ if(guest){
  d.querySelector('.backHome').click()
  console.log('PASS: 250 early questions, five memory boards and home navigation')
 }
+if(guest){
+ const tap=id=>d.getElementById(id).click()
+ for(const route of [2,3]){
+   tap('route'+route)
+   for(const id of ['add','sub','mental','divide','english','dutch','pattern','math','spell',...(route===3?['grammar','story','fraction']:[])]){
+     tap(id)
+     if(id==='math'){
+       tap('clearMix');assert.ok(d.querySelector('#startMix').disabled)
+       tap('mix3');tap('mix6');tap('startMix')
+     }
+     if(id==='spell')tap('starter')
+     for(let l=1;l<=5;l++){
+       if(id==='spell')tap('start')
+       let threes=0
+       for(let i=1;i<=10;i++){
+         assert.ok(d.body.textContent.includes('Level '+l+' of 5 · Question '+i+' of 10'),id+' '+l+' '+i)
+         if(id==='math'||id==='spell'){
+           let value='test'
+           if(id==='math'){
+             const [a,b]=d.querySelector('.big').textContent.split(' × ')
+             assert.ok(a==='3'||a==='6')
+             if(a==='3')threes++
+             value=String(Number(a)*parseInt(b))
+           }
+           d.querySelector('#answer').value=value;tap('check');tap('next')
+         }else{tap('opt0');tap('advance')}
+       }
+       if(id==='math')assert.equal(threes,5)
+       if(l<5)tap('more')
+       else assert.match(d.body.textContent,/All five levels complete/)
+     }
+     tap('home')
+   }
+ }
+ console.log('PASS: 1050 school questions including balanced 3 and 6 tables')
+}
 // Check the actual slate controls using simulated pointer input.
 w.HTMLCanvasElement.prototype.getContext=()=>({clearRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){}})
 w.testC()
