@@ -30,7 +30,7 @@ function animalCall(i){
  const a=new Audio(recordings[i].path);playing=a;a.volume=.78
  const fallback=()=>{if(playing===a){playing=null;model()}}
  a.onerror=fallback
- a.play().catch(fallback)
+ a.play()?.catch(fallback)
  setTimeout(()=>{if(playing===a){a.pause();playing=null}},3900)
 }
 const paints={red:'#e43737',blue:'#1479da',yellow:'#ffd332',green:'#26a359',orange:'#ff8127',purple:'#8846d0',pink:'#f166a3',brown:'#925439',black:'#22252d',grey:'#929aa6'}

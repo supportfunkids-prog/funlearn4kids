@@ -14,6 +14,7 @@ w.fetch=async (url,options)=>{
 }
 const guest=process.argv.includes('--guest')
 const code=read('dist/app.js','utf8')
+ w.Audio=class {play(){return Promise.resolve()}pause(){}}
 w.eval(code+'\nwindow.earlyQuestions=earlyQuestions;window.guideFor=guideFor;window.readTrace=()=>data.trace;window.testC=()=>{idx=2;slate()};'+(guest?'':'\n'+read('phase2/panel.txt','utf8')))
 const click=async selector=>{d.querySelector(selector).click();await new Promise(r=>setTimeout(r,20))}
 if(!guest){
@@ -45,7 +46,7 @@ for(const [i,ids] of [[0,['look','sound','pairs','trace']],[1,['count','add']],[
  }
 }
 if(guest){
- w.Audio=class {play(){return Promise.resolve()}pause(){}}
+
  for(const id of ['look','sound','count','add','dutch']){
    d.querySelector(id==='sound'?'#route0':'#route1').click()
    d.querySelector('#'+id).click()
