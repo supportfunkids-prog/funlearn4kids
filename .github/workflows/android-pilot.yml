@@ -24,3 +24,17 @@ jobs:
             FunKids-Pilot.apk
             FunKids-Pilot.sha256
           retention-days: 14
+      - name: Boot disposable Android 14 test device
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "system-images;android-34;default;x86_64" "emulator"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n pilot -k "system-images;android-34;default;x86_64" -d pixel_5
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -avd pilot -no-audio -no-window -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/emu.log 2>&1 &
+          timeout 200 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 2; done' || { tail /tmp/emu.log; exit 1; }
+          adb shell input keyevent 82
+          adb install FunKids-Pilot.apk
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell am start -W dev.funkids.play.pilot/.MainActivity
+          python3 android/smoke.py
