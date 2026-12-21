@@ -1,3 +1,4 @@
+import {readdirSync} from 'node:fs'
 import {readFileSync as read, writeFileSync as write} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {Resvg} from '@resvg/resvg-js'
@@ -34,7 +35,7 @@ button{touch-action:manipulation}button:disabled{opacity:.52}input,select{font-s
 @media(display-mode:standalone){#install{display:none}}`
 put('index.html',get('index.html').replace('initial-scale=1','initial-scale=1,viewport-fit=cover').replace('content="#5145a6"','content="#174d54"').replace('</head>','<link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" href="/icon-192.png"><meta name="apple-mobile-web-app-title" content="FunKids"><meta name="apple-mobile-web-app-capable" content="yes"><style>'+css+'</style><script src="/mobile.js" defer></script></head>').replace('</aside>','<span role="status" id="network"></span></aside>').replace('</button></div></header>','</button><button id="install">Install app</button></div></header>').replace('</body>',markup+'</body>'))
 put('mobile.js',read('phase2/mobile.js','utf8'))
-const files=['/','/app.js','/mobile.js','/hills.svg','/manifest.webmanifest','/icon.svg','/icon-180.png','/icon-192.png','/icon-512.png']
+const files=[...readdirSync('dist').filter(n=>n.endsWith('.ogg')).map(n=>'/'+n),'/','/app.js','/mobile.js','/hills.svg','/manifest.webmanifest','/icon.svg','/icon-180.png','/icon-192.png','/icon-512.png']
 const worker=read('phase2/offline.js','utf8')
 const version=createHash('sha256').update(worker)
 for(const path of files)version.update(read('dist'+(path==='/'?'/index.html':path)))

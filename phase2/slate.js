@@ -60,10 +60,13 @@ function matchesTrace(ch,lines,free){
  }
  return close(points,target)&&close(target,points)
 }
-function slate(){
+function slate(step=-1){
+ const guided=Number.isInteger(step)&&step>=0
+ const course=[...'ABCDEFGHIJ',...'KLMNOPQRST',...'UVWXYZabcd',...'efghijklmn',...Array.from({length:10},(_,i)=>String(i+1))]
+ silence()
  const chars=mode==='upper'?[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']:mode==='lower'?[...'abcdefghijklmnopqrstuvwxyz']:Array.from({length:10},(_,i)=>String(i+1))
  idx=(idx+chars.length)%chars.length
- const ch=chars[idx]
+ const ch=guided?course[step]:chars[idx]
  show('<h1>My magic slate</h1><div class="actions"><button id="upper">ABC</button><button id="lower">abc</button><button id="num">123</button></div><section class="panel"><h2>Practise '+ch+'</h2><p>Trace the whole shape, then check it to unlock Next.</p><div class="slate"><canvas id="canvas" width="800" height="600" aria-label="Trace '+ch+'"></canvas></div><div class="actions"><button id="listen">🔊 Listen</button><button id="clear" class="secondary">Clear</button><button id="free" class="secondary">'+(free?'Show guide':'Try without guide')+'</button><button id="done">Check my writing</button></div><div class="feedback" id="feedback" role="status"></div><div class="actions"><button id="prev" class="secondary">Previous</button><button id="next" disabled>Next</button></div></section>')
  const c=$('canvas'),ctx=c.getContext('2d'),msg=$('feedback')
  let lines=[],pen=null,passed=false,retry=false,awarded=false
@@ -79,6 +82,14 @@ function slate(){
    msg.style.background='#eef4ff';msg.textContent='Try '+ch+'. Take your time.'
  }
  clearSlate()
+ backHome()
+ if(pathIndex===1){
+   const path=document.createElement('button')
+   path.className='secondary'
+   path.textContent=guided?'Level '+(1+Math.floor(step/10))+' of 5 · '+(step%10+1)+' of 10 · Exit course':'Start 5 levels'
+   path.onclick=()=>slate(guided?-1:0)
+   $('num').after(path)
+ }
  function point(e){const r=c.getBoundingClientRect();return [(e.clientX-r.left)*800/r.width,(e.clientY-r.top)*600/r.height]}
  c.onpointerdown=e=>{
    if(pen!==null||passed)return
@@ -108,7 +119,11 @@ function slate(){
    if(!awarded){awarded=true;data.trace++;save()}
  })
  for(const [id,m] of [['upper','upper'],['lower','lower'],['num','number']])bind(id,()=>{mode=m;idx=0;free=false;slate()})
- $('prev').disabled=idx===0
- bind('prev',()=>{if(idx>0){idx--;slate()}})
- bind('next',()=>{if(passed){idx++;slate()}})
+ $('prev').disabled=guided?step===0:idx===0
+ bind('prev',()=>{if(guided)return slate(step-1);if(idx>0){idx--;slate()}})
+ bind('next',()=>{if(!passed)return
+   if(!guided){idx++;slate();return}
+   if(step%10!==9)return slate(step+1)
+   show('<section class="panel"><h1>⭐ '+(step===49?'All five levels complete!':'Level '+Math.ceil((step+1)/10)+' complete!')+'</h1><button id="more">'+(step===49?'Play again':'More → Level '+(Math.floor(step/10)+2))+'</button></section>')
+   bind('more',()=>slate((step+1)%50));backHome()})
 }

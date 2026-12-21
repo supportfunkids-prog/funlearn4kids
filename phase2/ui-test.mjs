@@ -14,7 +14,7 @@ w.fetch=async (url,options)=>{
 }
 const guest=process.argv.includes('--guest')
 const code=read('dist/app.js','utf8')
-w.eval(code+'\nwindow.guideFor=guideFor;window.readTrace=()=>data.trace;window.testC=()=>{idx=2;slate()};'+(guest?'':'\n'+read('phase2/panel.txt','utf8')))
+w.eval(code+'\nwindow.earlyQuestions=earlyQuestions;window.guideFor=guideFor;window.readTrace=()=>data.trace;window.testC=()=>{idx=2;slate()};'+(guest?'':'\n'+read('phase2/panel.txt','utf8')))
 const click=async selector=>{d.querySelector(selector).click();await new Promise(r=>setTimeout(r,20))}
 if(!guest){
 await click('#parent')
@@ -43,6 +43,41 @@ for(const [i,ids] of [[0,['look','sound','pairs','trace']],[1,['count','add']],[
    else if(id!=='spell'){await click('#opt0');assert.ok(!d.querySelector('#advance').hidden);await click('#advance')}
    await click('#home')
  }
+}
+if(guest){
+ w.Audio=class {play(){return Promise.resolve()}pause(){}}
+ for(const id of ['look','sound','count','add','dutch']){
+   d.querySelector(id==='sound'?'#route0':'#route1').click()
+   d.querySelector('#'+id).click()
+   for(let level=0;level<5;level++){
+     const qs=w.earlyQuestions(id,level)
+     assert.equal(qs.length,10)
+     for(const q of qs)assert.equal(new Set(q.slice(1,4)).size,3)
+     for(let q=1;q<=10;q++){
+       assert.ok(d.body.textContent.includes('Level '+(level+1)+' of 5 · Question '+q+' of 10'))
+       assert.ok(!d.querySelector('#more'))
+       d.querySelector('#opt0').click()
+       d.querySelector('#advance').click()
+     }
+     if(level<4)d.querySelector('#more').click()
+     else assert.match(d.body.textContent,/All five levels complete/)
+   }
+   d.querySelector('.backHome').click()
+ }
+ d.querySelector('#route0').click()
+ d.querySelector('#pairs').click()
+ for(let n=2;n<=6;n++){
+   assert.equal(d.querySelectorAll('.deck button').length,n*2)
+   const buttons=[...d.querySelectorAll('.deck button')]
+   const original=w.setTimeout
+   w.setTimeout=fn=>fn()
+   for(const a of buttons)for(const b of buttons)if(a!==b&&!a.disabled&&!b.disabled){a.click();b.click()}
+   w.setTimeout=original
+   assert.equal(d.querySelector('#again').hidden,false)
+   if(n<6)d.querySelector('#more').click()
+ }
+ d.querySelector('.backHome').click()
+ console.log('PASS: 250 early questions, five memory boards and home navigation')
 }
 // Check the actual slate controls using simulated pointer input.
 w.HTMLCanvasElement.prototype.getContext=()=>({clearRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){}})

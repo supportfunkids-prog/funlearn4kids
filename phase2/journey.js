@@ -19,6 +19,7 @@ const tally=r=>Object.values(r||{}).reduce((a,v)=>a+v.correct,0)
 function stars(d){return d.trace+tally(d.math)+tally(d.spelling)+tally(d.skills)}
 function badge(n){return n>=30?'🏆 Trailblazer':n>=15?'🚀 Adventurer':n>=5?'🌟 Explorer':'🌱 Starter'}
 function journey(){
+ silence()
  view++
  const [name,age,heading,ids]=paths[pathIndex],n=stars(data),pick=suggest(data,activeDemo?.level||0)
  const next=[5,15,30].find(v=>v>n)
@@ -48,32 +49,50 @@ function problem(id){
  if(id==='fraction'){b=rand(3,8);a=rand(1,b-1);return ['What fraction is shaded?',a+'/'+b,(a+1)+'/'+b,(a-1)+'/'+b,'Count shaded parts above the total number of equal parts.','<b class="bars">'+'▰'.repeat(a)+'<i>'+'▰'.repeat(b-a)+'</i></b>']}
  return [prompt,String(answer),String(answer+1),String(answer>0?answer-1:2),hint,visual]
 }
-function round(id){
- const questions=bank[id]?shuffle([...bank[id]]).slice(0,5):Array.from({length:5},()=>problem(id))
+function round(id,level=0){
+ const early=['look','sound','count','add','dutch'].includes(id)&&pathIndex<2
+ const photos=id==='look'||id==='sound'
+ const questions=early?earlyQuestions(id,level):bank[id]?shuffle([...bank[id]]).slice(0,5):Array.from({length:5},()=>problem(id))
  let i=0,score=0
  function ask(){
-   if(i===questions.length){show('<section class="panel"><h1>🌟 '+score+' stars collected</h1><p>'+badge(stars(data))+' · '+stars(data)+' stars so far</p><button id="again">Play again</button> <button id="done">Choose another</button></section>');bind('again',()=>round(id));bind('done',home);return}
+   silence()
+   if(i===questions.length){
+     show('<section class="panel challenge"><h1>🌟 '+score+' stars collected</h1><p>'+(early?(level===4?'All five levels complete!':'Level '+(level+1)+' complete!'):badge(stars(data)))+'</p><div class="actions">'+(early&&level<4?'<button id="more">More → Level '+(level+2)+'</button>':'')+'<button class="secondary" id="again">Play again</button></div></section>')
+     if($('more'))bind('more',()=>round(id,level+1))
+     bind('again',()=>round(id,early&&level===4?0:level));backHome();return
+   }
    const [q,right,b,c,hint,visual]=questions[i]
-   const opts=shuffle([right,b,c])
-   show('<section class="panel challenge"><small>'+catalog[id][1]+' · '+(i+1)+' of '+questions.length+'</small><h1>'+q+'</h1><div class="models">'+(visual||'')+'</div><button class="secondary" id="listen">🔊 Listen</button><div class="actions">'+opts.map((v,j)=>'<button class="choice" id="opt'+j+'">'+v+'</button>').join('')+'</div><p role="status" id="result">Choose one answer.</p><button hidden id="advance">Continue →</button></section>')
-   bind('listen',()=>{if('speechSynthesis' in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(q);u.lang=id==='dutch'?'nl-NL':'en-GB';speechSynthesis.speak(u)}})
+   const opts=shuffle([right,b,c]),index=animals.indexOf(right)
+   const clip=recordings[index]
+   const credit=clip?'<details><summary>Sound credit</summary>'+clip.by+' · Wikimedia Commons · '+clip.name+(index===5?' · CC BY-SA 3.0 · https://creativecommons.org/licenses/by-sa/3.0/':' · Public domain or CC0')+'<p>https://commons.wikimedia.org/wiki/File:'+clip.name+'</p></details>':''
+   show('<section class="panel challenge"><small>'+catalog[id][1]+(early?' · Level '+(level+1)+' of 5':'')+' · Question '+(i+1)+' of '+questions.length+'</small><h1>'+q+'</h1><div class="models">'+(visual||'')+'</div><button class="secondary" id="listen">🔊 '+(id==='sound'?'Play sound':'Listen')+'</button><div class="actions '+(photos?'pictures':'')+'">'+opts.map((v,j)=>'<button aria-label="'+v+'" class="choice" id="opt'+j+'">'+picture(id,v)+'</button>').join('')+'</div><p role="status" id="result">Choose one answer.</p><button hidden id="advance">'+(i===questions.length-1?'See results':'Continue →')+'</button>'+(id==='sound'?'<details><summary>Sound hint</summary><p id="soundHint">'+calls[index]+'!</p></details>'+credit:'')+'</section>')
+   backHome()
+   bind('listen',()=>{
+     if(id==='sound')return animalCall(index)
+     if('speechSynthesis' in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(q);u.lang=id==='dutch'?'nl-NL':'en-GB';speechSynthesis.speak(u)}
+   })
+   if(id==='sound')animalCall(index)
    opts.forEach((v,j)=>bind('opt'+j,()=>{
      const ok=v===right
      if(ok)score++
-     opts.forEach((o,k)=>{$('opt'+k).disabled=true;if(o===right)$('opt'+k).style.background='#087461'})
-     $('result').textContent=(ok?'⭐ Well done! ':'Good try. The answer is '+right+'. ')+(hint||'')
+     opts.forEach((o,k)=>{$('opt'+k).disabled=true;if(o===right)$('opt'+k).classList.add('correctChoice')})
+     $('result').textContent=(ok?'⭐ Well done! '+(id==='sound'?right:''):'Good try. The answer is '+right+'. ')+(hint||'')
      record(id,ok);$('advance').hidden=false;$('advance').focus()
    }))
    bind('advance',()=>{i++;ask()})
  }
  ask()
 }
-function memory(){
- const icons=['🍋','🦊','🌷','🐟','🦋','🌙'].slice(0,[2,3,4,6][pathIndex])
+function memory(level=0){
+ if(!Number.isInteger(level))level=0
+ silence()
+ const icons=shuffle(['🍋','🦊','🌷','🐟','🦋','🌙','🚗','🍎','🐼','🍄','🌞','🐸']).slice(0,[2,3,4,6][pathIndex]+level)
  const cards=shuffle([...icons,...icons])
  let first=null,pairs=0,busy=false
- show('<h1>Memory garden</h1><p id="matches" role="status">Turn over two cards to find a pair.</p><div class="deck">'+cards.map((v,i)=>'<button aria-label="Card '+(i+1)+'" id="card'+i+'">?</button>').join('')+'</div><button hidden id="again">Play again</button>')
- bind('again',memory)
+ show('<h1>Memory garden</h1><strong>Level '+(level+1)+' of 5 · '+icons.length+' pairs</strong><p id="matches" role="status">Turn over two cards to find a pair.</p><div class="deck '+(icons.length===2?'tiny':'')+'">'+cards.map((v,i)=>'<button aria-label="Card '+(i+1)+'" id="card'+i+'">?</button>').join('')+'</div><button hidden id="more">More → Level '+Math.min(level+2,5)+'</button> <button hidden id="again" class="secondary">Play again</button>')
+ backHome()
+ bind('again',()=>memory(level===4?0:level))
+ bind('more',()=>memory(level+1))
  cards.forEach((v,i)=>bind('card'+i,()=>{
    const el=$('card'+i)
    if(busy||first===el)return
@@ -83,7 +102,12 @@ function memory(){
    if(a.textContent===v){
      a.disabled=el.disabled=true;pairs++;record('pairs',true)
      $('matches').textContent='⭐ '+pairs+' of '+icons.length+' pairs found'
-     if(pairs===icons.length)$('again').hidden=false
+     if(pairs===icons.length){
+       $('again').hidden=false
+       if(level<4)$('more').hidden=false
+       else $('matches').textContent='🏆 All five levels complete!'
+       $(level<4?'more':'again').focus()
+     }
    }else{
      busy=true;record('pairs',false)
      setTimeout(()=>{for(const x of [a,el]){x.textContent='?';x.setAttribute('aria-label','Card '+(+x.id.slice(4)+1))}busy=false},900)
