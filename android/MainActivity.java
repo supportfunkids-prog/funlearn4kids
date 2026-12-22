@@ -126,6 +126,27 @@ public final class MainActivity extends Activity {
                 }
             });
     }
+    // Only called inside the device-credential protected settings dialog.
+    // Local mock creative only. No network, impression reporting or purchase state.
+    private void addSponsorPreview(LinearLayout box){
+        TextView plan=new TextView(this);
+        plan.setText("All levels stay free. Lessons always run without ads. This pilot previews a sponsor placement for adults only.");
+        plan.setPadding(0,dp(22),0,dp(10));
+        box.addView(plan);
+        TextView card=new TextView(this);
+        card.setBackgroundColor(Color.rgb(229,245,241));
+        card.setTextColor(Color.rgb(19,66,65));
+        card.setTextSize(16);
+        card.setPadding(dp(16),dp(16),dp(16),dp(16));
+        card.setText("ADVERTISEMENT  ·  SAMPLE ONLY\n\nFamily book club\nDiscover a new story to read together each week.\n\nFictional sponsor. No links or tracking.");
+        box.addView(card);
+        CheckBox preview=new CheckBox(this);
+        preview.setText("Preview ad-free Premium (this screen only, no charge)");
+        preview.setMinHeight(dp(48));
+        preview.setOnCheckedChangeListener((button,adFree)->
+            card.setVisibility(adFree ? View.GONE : View.VISIBLE));
+        box.addView(preview);
+    }
     private void settings(){
         LinearLayout box=new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -148,6 +169,7 @@ public final class MainActivity extends Activity {
         CheckBox slow=new CheckBox(this);
         slow.setText("Slower narration");slow.setChecked(prefs.getBoolean("slow",false));
         box.addView(slow);
+        addSponsorPreview(box);
         ScrollView scroll=new ScrollView(this);scroll.addView(box);
         panel=new AlertDialog.Builder(this).setTitle("Parent Corner").setView(scroll)
           .setNegativeButton("Lock",null).setPositiveButton("Save",(d,k)->{
