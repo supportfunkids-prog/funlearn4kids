@@ -31,7 +31,24 @@ sha256sum FunKids-Pilot.apk | tee FunKids-Pilot.sha256
 
 # Generate the Play upload candidate separately. Never sign it with the throwaway pilot key.
 curl -fsSL --retry 3 https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar -o out/bundletool.jar
-"$BT/aapt2" link --proto-format -I "$JAR" --manifest android/AndroidManifest.xml -A out/assets -o out/proto.zip out/res.zip
+# The installed app ID differs from the Java namespace of the shared activity.
+mkdir -p out/play
+python3 - <<'PY'
+import xml.etree.ElementTree as ET
+ns='http://schemas.android.com/apk/res/android'
+ET.register_namespace('android',ns)
+a='{'+ns+'}'
+manifest=ET.parse('android/AndroidManifest.xml')
+root=manifest.getroot()
+app=root.find('application')
+activity=app.find('activity')
+assert activity.get(a+'name')=='.MainActivity'
+activity.set(a+'name',root.get('package')+'.MainActivity')
+root.set('package','dev.funkids.learning')
+app.set(a+'label','FunKids')
+manifest.write('out/play/AndroidManifest.xml',encoding='utf-8',xml_declaration=True)
+PY
+"$BT/aapt2" link --proto-format -I "$JAR" --manifest out/play/AndroidManifest.xml -A out/assets -o out/proto.zip out/res.zip
 mkdir -p out/base/{manifest,dex}
 unzip -q out/proto.zip -d out/base
 mv out/base/AndroidManifest.xml out/base/manifest/
@@ -39,4 +56,11 @@ cp out/dex/classes.dex out/base/dex/
 (cd out/base && zip -qr ../module.zip .)
 java -jar out/bundletool.jar build-bundle --modules=out/module.zip --output=FunKids-unsigned.aab
 java -jar out/bundletool.jar validate --bundle=FunKids-unsigned.aab
-echo "PASS: Play bundle validation"
+java -jar out/bundletool.jar dump manifest --bundle=FunKids-unsigned.aab > out/play/dump.xml
+grep -Fq 'package="dev.funkids.learning"' out/play/dump.xml
+grep -Fq 'android:name="dev.funkids.play.pilot.MainActivity"' out/play/dump.xml
+unzip -p FunKids-unsigned.aab base/assets/app.js > out/play/bundled.js
+cmp out/assets/app.js out/play/bundled.js
+grep -Fq 'Fraction studio' out/play/bundled.js
+grep -Fq 'autoShapes' out/play/bundled.js
+echo "PASS: Play app ID, activity, bundle and offline lesson assets"
