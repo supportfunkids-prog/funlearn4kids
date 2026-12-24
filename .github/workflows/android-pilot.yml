@@ -54,3 +54,26 @@ jobs:
           adb shell svc data disable
           adb shell am start -W dev.funkids.play.pilot/.MainActivity
           python3 android/smoke.py
+          adb shell wm size 1080x1920
+          adb shell wm density 400
+          mkdir -p screens
+          python3 - <<'PY'
+          import pathlib
+          source = pathlib.Path('android/smoke.py').read_text()
+          exec(source.split("find('Young Achievers')",1)[0])
+          def capture(name):
+              time.sleep(2)
+              pathlib.Path('screens/'+name+'.png').write_bytes(sp.check_output(['adb','exec-out','screencap','-p']))
+          find('Young Achievers')
+          capture('home')
+          find('Young Achievers', True)
+          capture('activities')
+          find('Maths', True)
+          capture('maths')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: FunKids-Android-screens
+          path: screens/*.png
+          retention-days: 7
