@@ -63,7 +63,10 @@ jobs:
           exec(source.split("find('Young Achievers')",1)[0])
           def capture(name):
               time.sleep(2)
-              pathlib.Path('screens/'+name+'.png').write_bytes(sp.check_output(['adb','exec-out','screencap','-p']))
+              shell('screencap','-p','/sdcard/'+name+'.png')
+              dest = pathlib.Path('screens/'+name+'.png')
+              sp.run(['adb','pull','/sdcard/'+name+'.png',str(dest)],check=True)
+              assert dest.read_bytes().startswith(b'\x89PNG') and dest.stat().st_size>5000
           find('Young Achievers')
           capture('home')
           find('Young Achievers', True)
