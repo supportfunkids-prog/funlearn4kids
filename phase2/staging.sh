@@ -2,7 +2,7 @@
 set -eu
 test "$CF_PAGES_BRANCH" = phase-2
 mkdir dist
-cp manifest.webmanifest icon.svg dist/
+cp manifest.webmanifest icon.svg android-privacy.html dist/
 # Retire the earlier offline demo. Never cache parent responses.
 echo 'self.oninstall=()=>self.skipWaiting();self.onactivate=e=>e.waitUntil((async()=>{await caches.delete("funkids-v1");await self.clients.claim();await self.registration.unregister()})())' > dist/sw.js
 node phase2/build.mjs
