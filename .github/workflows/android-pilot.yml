@@ -34,7 +34,7 @@ jobs:
           adb start-server
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME"
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n pilot -k "system-images;android-34;default;x86_64" -d pixel_5
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n pilot -k "system-images;android-34;default;x86_64" -d pixel_2
           if [ ! -f "$ANDROID_AVD_HOME/pilot.ini" ]; then
             cp "$(find "$HOME" -name pilot.ini | head -1)" "$ANDROID_AVD_HOME/pilot.ini"
           fi
@@ -54,6 +54,7 @@ jobs:
           adb shell svc data disable
           adb shell am start -W dev.funkids.play.pilot/.MainActivity
           python3 android/smoke.py
+          adb shell locksettings clear --old "$(sed -n "s/^pin='\([0-9]*\)'/\1/p" android/smoke.py)"
           # Fresh local-only guest fixture. Never publish this second binary.
           mkdir -p "$RUNNER_TEMP/guest"
           git archive HEAD | tar -x -C "$RUNNER_TEMP/guest"
@@ -64,11 +65,9 @@ jobs:
             adb uninstall dev.funkids.play.pilot
             adb install FunKids-Pilot.apk
           )
-          adb shell wm size 1080x1920
-          adb shell wm density 400
-          adb shell am start -W dev.funkids.play.pilot/.MainActivity
+          timeout 20 adb shell am start dev.funkids.play.pilot/.MainActivity
           mkdir -p screens
-          python3 - <<'PY'
+          timeout 100 python3 -u - <<'PY'
           import pathlib
           source = pathlib.Path('android/smoke.py').read_text()
           exec(source.split("find('Young Achievers')",1)[0])
