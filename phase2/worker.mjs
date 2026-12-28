@@ -162,6 +162,14 @@ export default {async fetch(req,env,ctx){
      env.DB.prepare("DELETE FROM daily_views WHERE day<date('now','-29 days')")
    ]).catch(()=>{}))
  }
+ // Network document requests only. Never store visitor or learner identifiers.
+ if(ctx && req.method==='GET' && url.pathname==='/play/' && r.ok && req.headers.get('Sec-Fetch-Dest')==='document' && r.headers.get('Content-Type')?.includes('text/html')){
+   ctx.waitUntil(env.DB.batch([
+     env.DB.prepare('CREATE TABLE IF NOT EXISTS guest_daily_views(day TEXT PRIMARY KEY, views INTEGER NOT NULL)'),
+     env.DB.prepare("INSERT INTO guest_daily_views VALUES(date('now'),1) ON CONFLICT(day) DO UPDATE SET views=views+1"),
+     env.DB.prepare("DELETE FROM guest_daily_views WHERE day<date('now','-29 days')")
+   ]).catch(()=>{}))
+ }
  const out=new Response(r.body,r)
  out.headers.set('Cache-Control','private, no-store')
  out.headers.set('X-Robots-Tag','noindex, nofollow')
