@@ -14,6 +14,7 @@ const page=read('index.html').replace('src="/app.js"','src="./app.js"')
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FunKids">
 <style>body{margin:0;padding-bottom:env(safe-area-inset-bottom)}button{touch-action:manipulation;min-height:44px}#offline{font-size:.85rem;color:#24534d;text-align:center;padding:6px}</style></head>`)
+ .replace('No accounts or cloud saves.','No accounts or cloud saves. We count online page loads by day.')
  .replace('</footer>','</footer><div id="offline" role="status"></div>')
 if(page.includes('id="parent"')||js.includes('/api/'))throw Error('Guest build contains parent features')
 write('index.html',page)
